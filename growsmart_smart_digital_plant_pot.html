@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="zh" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GrowSmart — Smart Digital Plant Pot | MMU Sustainable Society</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            eco: {
+              bg: '#0B1210',
+              card: '#111D18',
+              cardHover: '#162620',
+              accent: '#10B981',
+              mint: '#34D399',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #0B1210;
+      color: #E6F4EE;
+      overflow-x: hidden;
+    }
+
+    /* Subtle OLED scanline overlay */
+    .oled-scanlines {
+      background: linear-gradient(
+        rgba(16, 185, 129, 0.04) 50%,
+        rgba(0, 0, 0, 0.28) 50%
+      );
+      background-size: 100% 4px;
+    }
+
+    /* Custom Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #1C2E27;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #10B981;
+      border: 2px solid #0B1210;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #10B981;
+      border: 2px solid #0B1210;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+      cursor: pointer;
+    }
+
+    /* Pixelated canvas rendering */
+    #oledCanvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- ==================== STICKY NAVBAR ==================== -->
+  <header class="sticky top-0 z-50 backdrop-blur-md bg-eco-bg/80 border-b border-emerald-500/15">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <!-- Brand Logo -->
+      <a href="#" class="flex items-center gap-2.5 group">
+        <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center group-hover:bg-emerald-500/25 transition">
+          <!-- Tiny Pixel Sprout SVG -->
+          <svg width="18" height="18" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+            <rect x="7" y="8" width="2" height="6" fill="#10B981" />
+            <rect x="5" y="13" width="6" height="2" fill="#059669" />
+            <rect x="3" y="4" width="4" height="2" fill="#34D399" />
+            <rect x="5" y="6" width="2" height="2" fill="#10B981" />
+            <rect x="9" y="3" width="4" height="2" fill="#34D399" />
+            <rect x="9" y="5" width="2" height="2" fill="#10B981" />
+          </svg>
+        </div>
+        <span class="font-bold text-lg tracking-tight text-white">
+          Grow<span class="text-emerald-400">Smart</span>
+        </span>
+      </a>
+
+      <!-- Desktop Nav Links -->
+      <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-emerald-100/75">
+        <a href="#overview" class="hover:text-emerald-400 transition" data-i18n="nav_overview">项目概览</a>
+        <a href="#demo" class="hover:text-emerald-400 transition" data-i18n="nav_demo">互动模拟器</a>
+        <a href="#hardware" class="hover:text-emerald-400 transition" data-i18n="nav_hardware">硬件架构</a>
+        <a href="#booth" class="hover:text-emerald-400 transition" data-i18n="nav_booth">校园摊位</a>
+      </nav>
+
+      <!-- Language Toggle -->
+      <div class="flex items-center gap-3">
+        <button
+          id="langToggle"
+          type="button"
+          class="px-3.5 py-1.5 rounded-full text-xs font-mono font-semibold bg-eco-card border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/15 hover:border-emerald-400 transition flex items-center gap-1.5"
+          aria-label="Toggle Language"
+        >
+          <span id="langLabel">EN / 中文</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== HERO SECTION ==================== -->
+  <section id="overview" class="relative pt-16 pb-20 sm:pt-24 sm:pb-28 overflow-hidden">
+    <!-- Ambient Glow -->
+    <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[540px] h-[320px] rounded-full bg-emerald-500/15 blur-[110px]"></div>
+
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 text-center relative z-10">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs font-mono mb-6">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span data-i18n="hero_badge">MMU Sustainable Society 校园可持续创新项目</span>
+      </div>
+
+      <h1 class="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white leading-tight mb-6" data-i18n="hero_title">
+        把植物变成会撒娇的电子宠物
+      </h1>
+
+      <p class="max-w-2xl mx-auto text-base sm:text-lg text-emerald-100/75 leading-relaxed mb-10" data-i18n="hero_subtitle">
+        年轻人不是不爱养植物，只是植物不会说话。GrowSmart 结合低功耗 IoT 传感器与 2.4 寸像素风 OLED 屏幕，实时感知土壤湿度、光照与温度，用生动的像素表情提醒你照顾每一株桌面绿植。
+      </p>
+
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+        <a
+          href="#demo"
+          class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-eco-bg font-bold text-sm sm:text-base shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2"
+          data-i18n="hero_cta_demo"
+        >
+          体验像素宠物模拟器
+        </a>
+        <a
+          href="#hardware"
+          class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-eco-card hover:bg-eco-cardHover border border-emerald-500/30 text-emerald-200 font-semibold text-sm sm:text-base transition flex items-center justify-center gap-2"
+          data-i18n="hero_cta_hw"
+        >
+          查看硬件架构
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== INTERACTIVE OLED SIMULATOR ==================== -->
+  <section id="demo" class="py-16 sm:py-24 border-t border-emerald-500/10 bg-[#0D1613]">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <!-- Section Header -->
+      <div class="text-center max-w-2xl mx-auto mb-12">
+        <span class="text-xs font-mono uppercase tracking-widest text-emerald-400" data-i18n="demo_tag">INTERACTIVE PROTOTYPE</span>
+        <h2 class="text-3xl sm:text-4xl font-bold text-white mt-2 mb-3" data-i18n="demo_title">
+          2.4" OLED 像素宠物实时模拟
+        </h2>
+        <p class="text-sm sm:text-base text-emerald-100/70" data-i18n="demo_desc">
+          拖动右侧传感器滑块或点击预设场景，观察花盆屏幕上的像素表情变化与手机 App 实时推送。
+        </p>
+      </div>
+
+      <!-- Simulator Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+
+        <!-- LEFT: Smart Digital Pot Mockup -->
+        <div class="lg:col-span-6 flex flex-col items-center justify-center">
+          <div class="relative w-full max-w-sm flex flex-col items-center">
+            <!-- Stylized Succulent SVG on top of pot -->
+            <div class="relative z-10 -mb-4">
+              <svg width="160" height="96" viewBox="0 0 160 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Back Leaves -->
+                <path d="M80 90 C60 65, 30 50, 24 28 C44 30, 68 50, 80 80 Z" fill="#059669" />
+                <path d="M80 90 C100 65, 130 50, 136 28 C116 30, 92 50, 80 80 Z" fill="#059669" />
+                <!-- Mid Leaves -->
+                <path d="M80 90 C55 60, 46 32, 54 14 C70 26, 78 52, 80 84 Z" fill="#10B981" />
+                <path d="M80 90 C105 60, 114 32, 106 14 C90 26, 82 52, 80 84 Z" fill="#10B981" />
+                <!-- Center Sprout -->
+                <path d="M80 88 C72 56, 72 28, 80 8 C88 28, 88 56, 80 88 Z" fill="#34D399" />
+              </svg>
+            </div>
+
+            <!-- Pot Rim -->
+            <div class="w-full max-w-[330px] h-7 rounded-t-2xl bg-gradient-to-b from-[#23362E] to-[#17251F] border-x border-t border-emerald-400/20 shadow-inner"></div>
+
+            <!-- Pot Body with Embedded 2.4" OLED -->
+            <div class="w-full max-w-[314px] rounded-b-[2.2rem] bg-gradient-to-b from-[#16241E] to-[#0E1814] border-x border-b border-emerald-500/25 p-5 sm:p-6 shadow-2xl shadow-black/60 flex flex-col items-center">
+              <!-- OLED Bezel -->
+              <div class="w-full rounded-2xl bg-[#050807] p-2.5 border-2 border-[#263B32] shadow-[0_0_28px_rgba(16,185,129,0.18)]">
+                <!-- Glowing OLED Screen Container -->
+                <div class="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-[#030A07] border border-emerald-500/30">
+                  <canvas id="oledCanvas" width="192" height="144" class="w-full h-full block"></canvas>
+                  <!-- Scanline Overlay -->
+                  <div class="pointer-events-none absolute inset-0 oled-scanlines"></div>
+                </div>
+              </div>
+
+              <!-- Pot Bottom Status LED & Brand -->
+              <div class="w-full flex items-center justify-between mt-4 px-2">
+                <div class="flex items-center gap-2">
+                  <span id="potLed" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                  <span class="text-[11px] font-mono text-emerald-200/60 uppercase tracking-wider">2.4" OLED</span>
+                </div>
+                <span class="text-[11px] font-mono text-emerald-400/70 tracking-widest">GROWSMART v1</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Sensor Controls & Companion App Card -->
+        <div class="lg:col-span-6 space-y-6">
+          <!-- Preset Buttons -->
+          <div class="bg-eco-card border border-emerald-500/20 rounded-2xl p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-sm font-semibold text-white uppercase tracking-wider font-mono" data-i18n="sim_presets_title">
+                快速场景预设
+              </h3>
+              <span id="currentStateBadge" class="px-2.5 py-1 rounded-full text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                HEALTHY
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
+              <button type="button" onclick="applyPreset('healthy')" class="preset-btn px-3 py-2.5 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-200 transition" data-i18n="preset_healthy">
+                健康开心
+              </button>
+              <button type="button" onclick="applyPreset('thirsty')" class="preset-btn px-3 py-2.5 rounded-xl text-xs font-semibold bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-sky-200 transition" data-i18n="preset_thirsty">
+                缺水口渴
+              </button>
+              <button type="button" onclick="applyPreset('hot')" class="preset-btn px-3 py-2.5 rounded-xl text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-200 transition" data-i18n="preset_hot">
+                温度过高
+              </button>
+              <button type="button" onclick="applyPreset('dark')" class="preset-btn px-3 py-2.5 rounded-xl text-xs font-semibold bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-200 transition" data-i18n="preset_dark">
+                光线昏暗
+              </button>
+            </div>
+
+            <!-- Sliders -->
+            <div class="space-y-5">
+              <!-- Soil Moisture -->
+              <div>
+                <div class="flex justify-between text-xs sm:text-sm mb-2">
+                  <label for="moistureSlider" class="text-emerald-100/80 font-medium" data-i18n="label_moisture">土壤湿度 (Soil Moisture)</label>
+                  <span id="moistureVal" class="font-mono font-bold text-emerald-400">62%</span>
+                </div>
+                <input id="moistureSlider" type="range" min="0" max="100" value="62" class="w-full" />
+              </div>
+
+              <!-- Ambient Light -->
+              <div>
+                <div class="flex justify-between text-xs sm:text-sm mb-2">
+                  <label for="lightSlider" class="text-emerald-100/80 font-medium" data-i18n="label_light">环境光照 (Ambient Light)</label>
+                  <span id="lightVal" class="font-mono font-bold text-emerald-400">70%</span>
+                </div>
+                <input id="lightSlider" type="range" min="0" max="100" value="70" class="w-full" />
+              </div>
+
+              <!-- Temperature -->
+              <div>
+                <div class="flex justify-between text-xs sm:text-sm mb-2">
+                  <label for="tempSlider" class="text-emerald-100/80 font-medium" data-i18n="label_temp">环境温度 (Temperature)</label>
+                  <span id="tempVal" class="font-mono font-bold text-emerald-400">25°C</span>
+                </div>
+                <input id="tempSlider" type="range" min="15" max="40" value="25" class="w-full" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Companion App Notification Card -->
+          <div id="appNotifCard" class="bg-eco-card border border-emerald-500/30 rounded-2xl p-5 shadow-lg transition-colors duration-300">
+            <div class="flex items-start gap-3.5">
+              <div id="notifIconBox" class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0 text-lg">
+                🌱
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="text-xs font-mono font-semibold text-emerald-400 uppercase tracking-wider" data-i18n="app_notif_header">
+                    GrowSmart Companion App
+                  </span>
+                  <span class="text-[11px] font-mono text-emerald-100/45" data-i18n="app_notif_time">刚刚</span>
+                </div>
+                <h4 id="notifTitle" class="text-sm sm:text-base font-bold text-white mb-1">
+                  状态极佳！小绿植正在开心生长
+                </h4>
+                <p id="notifBody" class="text-xs sm:text-sm text-emerald-100/75 leading-relaxed">
+                  当前土壤湿度、光照和温度都在理想区间，暂时不需要浇水。
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== HARDWARE & IOT ARCHITECTURE ==================== -->
+  <section id="hardware" class="py-16 sm:py-24 border-t border-emerald-500/10">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="text-center max-w-2xl mx-auto mb-14">
+        <span class="text-xs font-mono uppercase tracking-widest text-emerald-400" data-i18n="hw_tag">HARDWARE &amp; IOT ARCHITECTURE</span>
+        <h2 class="text-3xl sm:text-4xl font-bold text-white mt-2 mb-3" data-i18n="hw_title">
+          低成本、高可靠的硬件核心
+        </h2>
+        <p class="text-sm sm:text-base text-emerald-100/70" data-i18n="hw_desc">
+          专为学生与桌面场景设计，兼顾防腐蚀耐用性与低功耗无线连接。
+        </p>
+      </div>
+
+      <!-- Bento Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-6 gap-5">
+        <!-- Card 1: ESP32-C3 -->
+        <div class="md:col-span-3 bg-eco-card hover:bg-eco-cardHover border border-emerald-500/20 rounded-2xl p-6 transition">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-mono text-sm font-bold mb-4">
+            MCU
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2" data-i18n="hw1_title">ESP32-C3 微控制器</h3>
+          <p class="text-sm text-emerald-100/70 leading-relaxed" data-i18n="hw1_desc">
+            内置 Wi-Fi 与 BLE 蓝牙，体积小巧且功耗极低。负责实时采集传感器数据、驱动像素动画，并与手机 Companion App 同步植物状态。
+          </p>
+        </div>
+
+        <!-- Card 2: 2.4" OLED -->
+        <div class="md:col-span-3 bg-eco-card hover:bg-eco-cardHover border border-emerald-500/20 rounded-2xl p-6 transition">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-mono text-sm font-bold mb-4">
+            2.4"
+          </div>
+          <h3 class="text-lg font-bold text-white mb-2" data-i18n="hw2_title">2.4 寸 OLED 像素显示屏</h3>
+          <p class="text-sm text-emerald-100/70 leading-relaxed" data-i18n="hw2_desc">
+            高对比度自发光屏幕，清晰呈现复古像素风宠物动画与关键读数。相比普通小屏，大尺寸表情在书桌上更具视觉陪伴感。
+          </p>
+        </div>
+
+        <!-- Card 3: Capacitive Moisture Sensor -->
+        <div class="md:col-span-2 bg-eco-card hover:bg-eco-cardHover border border-emerald-500/20 rounded-2xl p-6 transition">
+          <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 font-mono text-sm font-bold mb-4">
+            H₂O
+          </div>
+          <h3 class="text-base font-bold text-white mb-2" data-i18n="hw3_title">电容式土壤湿度传感器</h3>
+          <p class="text-sm text-emerald-100/70 leading-relaxed" data-i18n="hw3_desc">
+            采用防腐蚀电容感应原理，避免传统电阻探针生锈失效，精准监测约 6cm 根系深度水分。
+          </p>
+        </div>
+
+        <!-- Card 4: Air Temp & Humidity -->
+        <div class="md:col-span-2 bg-eco-card hover:bg-eco-cardHover border border-emerald-500/20 rounded-2xl p-6 transition">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 font-mono text-sm font-bold mb-4">
+            °C
+          </div>
+          <h3 class="text-base font-bold text-white mb-2" data-i18n="hw4_title">空气温湿度传感器</h3>
+          <p class="text-sm text-emerald-100/70 leading-relaxed" data-i18n="hw4_desc">
+            持续监测室内微气候温度与相对湿度，在闷热或空调房过度干燥时及时发出预警。
+          </p>
+        </div>
+
+        <!-- Card 5: Ambient Light Sensor -->
+        <div class="md:col-span-2 bg-eco-card hover:bg-eco-cardHover border border-emerald-500/20 rounded-2xl p-6 transition">
+          <div class="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-300 font-mono text-sm font-bold mb-4">
+            LUX
+          </div>
+          <h3 class="text-base font-bold text-white mb-2" data-i18n="hw5_title">环境光照传感器</h3>
+          <p class="text-sm text-emerald-100/70 leading-relaxed" data-i18n="hw5_desc">
+            检测桌面日照强度，光线不足时像素宠物会自动进入“困倦模式”，提醒你把花盆移到窗边。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SUSTAINABLE SOCIETY & CAMPUS BOOTH ==================== -->
+  <section id="booth" class="py-16 sm:py-24 border-t border-emerald-500/10 bg-[#0D1613]">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        <!-- Mission Copy -->
+        <div class="lg:col-span-5 space-y-5">
+          <span class="text-xs font-mono uppercase tracking-widest text-emerald-400" data-i18n="booth_tag">SUSTAINABLE SOCIETY INITIATIVE</span>
+          <h2 class="text-3xl sm:text-4xl font-bold text-white leading-tight" data-i18n="booth_title">
+            不只是硬件，更是校园绿色减压计划
+          </h2>
+          <p class="text-sm sm:text-base text-emerald-100/75 leading-relaxed" data-i18n="booth_desc">
+            GrowSmart 是由多媒体大学（MMU）学生发起的非营利可持续社区项目。我们希望通过低门槛的科技互动，鼓励年轻人参与城市绿化，同时在高压的学业生活中，用一株会回应你的小植物带来情绪陪伴与心理减压。
+          </p>
+
+          <div class="flex flex-wrap gap-2.5 pt-2">
+            <span class="px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs font-mono text-emerald-300" data-i18n="tag_esg">城市青年绿化</span>
+            <span class="px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs font-mono text-emerald-300" data-i18n="tag_stress">学生心理减压</span>
+            <span class="px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs font-mono text-emerald-300" data-i18n="tag_nonprofit">非营利公益回馈</span>
+          </div>
+        </div>
+
+        <!-- 5-Day MMU Campus Booth Highlights -->
+        <div class="lg:col-span-7 bg-eco-card border border-emerald-500/20 rounded-3xl p-6 sm:p-8">
+          <div class="flex items-center justify-between border-b border-emerald-500/15 pb-4 mb-6">
+            <div>
+              <h3 class="text-xl font-bold text-white" data-i18n="booth_card_title">5 天 MMU 校园推广摊位</h3>
+              <p class="text-xs font-mono text-emerald-400 mt-1" data-i18n="booth_card_loc">Multimedia University (Cyberjaya Campus)</p>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-mono font-bold">5 DAYS</span>
+          </div>
+
+          <div class="space-y-5">
+            <div class="flex gap-4">
+              <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0 text-emerald-400 font-mono text-sm font-bold">01</div>
+              <div>
+                <h4 class="text-base font-bold text-white" data-i18n="b1_title">多肉换盆与养护工作坊</h4>
+                <p class="text-sm text-emerald-100/70 mt-1" data-i18n="b1_desc">现场手把手教新手调配透气颗粒土与科学浇水，破除“多肉杀手”魔咒。</p>
+              </div>
+            </div>
+
+            <div class="flex gap-4">
+              <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0 text-emerald-400 font-mono text-sm font-bold">02</div>
+              <div>
+                <h4 class="text-base font-bold text-white" data-i18n="b2_title">Digital Pot 实机互动体验</h4>
+                <p class="text-sm text-emerald-100/70 mt-1" data-i18n="b2_desc">亲手测试传感器与 OLED 像素宠物联动，了解 IoT 如何让日常环保变得更有趣。</p>
+              </div>
+            </div>
+
+            <div class="flex gap-4">
+              <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0 text-emerald-400 font-mono text-sm font-bold">03</div>
+              <div>
+                <h4 class="text-base font-bold text-white" data-i18n="b3_title">免费植物领养与公益回馈</h4>
+                <p class="text-sm text-emerald-100/70 mt-1" data-i18n="b3_desc">面向有减压需求的同学送出免费多肉与 Digital Pot 体验名额，所有盈余全数回馈校园绿化与公益。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="border-t border-emerald-500/15 py-10 bg-eco-bg">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-emerald-100/60">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span data-i18n="footer_credit">GrowSmart — MMU Sustainable Society Initiative</span>
+      </div>
+      <div class="flex items-center gap-6 font-mono text-xs">
+        <a href="https://github.com" target="_blank" rel="noopener noreferrer" class="hover:text-emerald-400 transition">GitHub</a>
+        <a href="https://youtube.com" target="_blank" rel="noopener noreferrer" class="hover:text-emerald-400 transition">YouTube</a>
+        <a href="mailto:growsmart.mmu@example.com" class="hover:text-emerald-400 transition" data-i18n="footer_contact">Contact</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== JAVASCRIPT: I18N + PIXEL OLED ENGINE ==================== -->
+  <script>
+    // 1. Bilingual Dictionary (ZH / EN)
+    const i18n = {
+      zh: {
+        nav_overview: "项目概览",
+        nav_demo: "互动模拟器",
+        nav_hardware: "硬件架构",
+        nav_booth: "校园摊位",
+        hero_badge: "MMU Sustainable Society 校园可持续创新项目",
+        hero_title: "把植物变成会撒娇的电子宠物",
+        hero_subtitle: "年轻人不是不爱养植物，只是植物不会说话。GrowSmart 结合低功耗 IoT 传感器与 2.4 寸像素风 OLED 屏幕，实时感知土壤湿度、光照与温度，用生动的像素表情提醒你照顾每一株桌面绿植。",
+        hero_cta_demo: "体验像素宠物模拟器",
+        hero_cta_hw: "查看硬件架构",
+        demo_tag: "INTERACTIVE PROTOTYPE",
+        demo_title: "2.4\" OLED 像素宠物实时模拟",
+        demo_desc: "拖动右侧传感器滑块或点击预设场景，观察花盆屏幕上的像素表情变化与手机 App 实时推送。",
+        sim_presets_title: "快速场景预设",
+        preset_healthy: "健康开心",
+        preset_thirsty: "缺水口渴",
+        preset_hot: "温度过高",
+        preset_dark: "光线昏暗",
+        label_moisture: "土壤湿度 (Soil Moisture)",
+        label_light: "环境光照 (Ambient Light)",
+        label_temp: "环境温度 (Temperature)",
+        app_notif_header: "GrowSmart Companion App",
+        app_notif_time: "刚刚",
+        hw_tag: "HARDWARE & IOT ARCHITECTURE",
+        hw_title: "低成本、高可靠的硬件核心",
+        hw_desc: "专为学生与桌面场景设计，兼顾防腐蚀耐用性与低功耗无线连接。",
+        hw1_title: "ESP32-C3 微控制器",
+        hw1_desc: "内置 Wi-Fi 与 BLE 蓝牙，体积小巧且功耗极低。负责实时采集传感器数据、驱动像素动画，并与手机 Companion App 同步植物状态。",
+        hw2_title: "2.4 寸 OLED 像素显示屏",
+        hw2_desc: "高对比度自发光屏幕，清晰呈现复古像素风宠物动画与关键读数。相比普通小屏，大尺寸表情在书桌上更具视觉陪伴感。",
+        hw3_title: "电容式土壤湿度传感器",
+        hw3_desc: "采用防腐蚀电容感应原理，避免传统电阻探针生锈失效，精准监测约 6cm 根系深度水分。",
+        hw4_title: "空气温湿度传感器",
+        hw4_desc: "持续监测室内微气候温度与相对湿度，在闷热或空调房过度干燥时及时发出预警。",
+        hw5_title: "环境光照传感器",
+        hw5_desc: "检测桌面日照强度，光线不足时像素宠物会自动进入“困倦模式”，提醒你把花盆移到窗边。",
+        booth_tag: "SUSTAINABLE SOCIETY INITIATIVE",
+        booth_title: "不只是硬件，更是校园绿色减压计划",
+        booth_desc: "GrowSmart 是由多媒体大学（MMU）学生发起的非营利可持续社区项目。我们希望通过低门槛的科技互动，鼓励年轻人参与城市绿化，同时在高压的学业生活中，用一株会回应你的小植物带来情绪陪伴与心理减压。",
+        tag_esg: "城市青年绿化",
+        tag_stress: "学生心理减压",
+        tag_nonprofit: "非营利公益回馈",
+        booth_card_title: "5 天 MMU 校园推广摊位",
+        booth_card_loc: "Multimedia University (Cyberjaya Campus)",
+        b1_title: "多肉换盆与养护工作坊",
+        b1_desc: "现场手把手教新手调配透气颗粒土与科学浇水，破除“多肉杀手”魔咒。",
+        b2_title: "Digital Pot 实机互动体验",
+        b2_desc: "亲手测试传感器与 OLED 像素宠物联动，了解 IoT 如何让日常环保变得更有趣。",
+        b3_title: "免费植物领养与公益回馈",
+        b3_desc: "面向有减压需求的同学送出免费多肉与 Digital Pot 体验名额，所有盈余全数回馈校园绿化与公益。",
+        footer_credit: "GrowSmart — MMU Sustainable Society Initiative",
+        footer_contact: "联系我们",
+        states: {
+          healthy: {
+            badge: "HEALTHY",
+            icon: "🌱",
+            title: "状态极佳！小绿植正在开心生长",
+            body: "当前土壤湿度、光照和温度都在理想区间，暂时不需要浇水。"
+          },
+          thirsty: {
+            badge: "THIRSTY",
+            icon: "💧",
+            title: "救命，我好渴！土壤快干透了",
+            body: "检测到土壤湿度偏低，请尽快为它补充适量水分。"
+          },
+          hot: {
+            badge: "TOO HOT",
+            icon: "🔥",
+            title: "太热啦！感觉快要中暑了",
+            body: "环境温度超过 30°C，建议将花盆移至阴凉通风处，避免暴晒。"
+          },
+          dark: {
+            badge: "SLEEPY",
+            icon: "🌙",
+            title: "光线太暗，小宠物困得睡着了...",
+            body: "当前环境光照不足，白天记得把它挪到靠近窗边的位置晒晒太阳。"
+          },
+          overwatered: {
+            badge: "WET SOIL",
+            icon: "🫧",
+            title: "水太多啦！根系快喘不过气了",
+            body: "土壤湿度过高，请暂停浇水并保持通风，防止多肉烂根。"
+          }
+        }
+      },
+      en: {
+        nav_overview: "Overview",
+        nav_demo: "Live Demo",
+        nav_hardware: "Hardware",
+        nav_booth: "Campus Booth",
+        hero_badge: "MMU Sustainable Society Initiative",
+        hero_title: "Turn Your Plant Into a Living Digital Pet",
+        hero_subtitle: "Young people don't hate plants—plants just can't talk. GrowSmart pairs low-power IoT sensors with a 2.4-inch pixel OLED screen to monitor soil moisture, light, and temperature, turning plant care into a joyful daily habit.",
+        hero_cta_demo: "Try Interactive Demo",
+        hero_cta_hw: "Explore Hardware",
+        demo_tag: "INTERACTIVE PROTOTYPE",
+        demo_title: "2.4\" OLED Pixel-Pet Simulator",
+        demo_desc: "Adjust the sensor sliders or tap a quick preset to see the pixel pet react in real time alongside live Companion App alerts.",
+        sim_presets_title: "Quick Presets",
+        preset_healthy: "Healthy",
+        preset_thirsty: "Thirsty",
+        preset_hot: "Too Hot",
+        preset_dark: "Dark / Sleepy",
+        label_moisture: "Soil Moisture",
+        label_light: "Ambient Light",
+        label_temp: "Temperature",
+        app_notif_header: "GrowSmart Companion App",
+        app_notif_time: "Just now",
+        hw_tag: "HARDWARE & IOT ARCHITECTURE",
+        hw_title: "Low-Cost, Reliable IoT Core",
+        hw_desc: "Engineered for student desks with anti-corrosion sensing and low-power wireless sync.",
+        hw1_title: "ESP32-C3 Microcontroller",
+        hw1_desc: "Compact, ultra-low-power MCU with built-in Wi-Fi & BLE. Reads sensors, drives crisp pixel animations, and syncs live status to the mobile app.",
+        hw2_title: "2.4\" OLED Pixel Display",
+        hw2_desc: "High-contrast self-lit display rendering charming retro pixel expressions and live metrics—making your desk plant feel genuinely alive.",
+        hw3_title: "Capacitive Soil Moisture Sensor",
+        hw3_desc: "Corrosion-resistant capacitive sensing accurately tracks root-zone moisture (~6 cm depth) without rusting over time.",
+        hw4_title: "Air Temp & Humidity Sensor",
+        hw4_desc: "Monitors ambient microclimate to warn you when your room gets too hot or overly dry from air-conditioning.",
+        hw5_title: "Ambient Light Sensor",
+        hw5_desc: "Tracks desk sunlight levels; when it gets too dim, your pixel pet gets sleepy and reminds you to move it near a window.",
+        booth_tag: "SUSTAINABLE SOCIETY INITIATIVE",
+        booth_title: "More Than Hardware: Campus Greening & Stress Relief",
+        booth_desc: "GrowSmart is a zero-profit community initiative by Multimedia University (MMU) students. By making plant care playful and approachable, we promote youth urban greening while offering gentle emotional companionship during stressful semesters.",
+        tag_esg: "Youth Urban Greening",
+        tag_stress: "Student Stress Relief",
+        tag_nonprofit: "Zero-Profit Community",
+        booth_card_title: "5-Day MMU Campus Booth",
+        booth_card_loc: "Multimedia University (Cyberjaya Campus)",
+        b1_title: "Succulent Planting Workshops",
+        b1_desc: "Hands-on potting sessions teaching gritty soil mixes and soak-and-dry watering so beginners keep their plants thriving.",
+        b2_title: "Live Digital Pot Demos",
+        b2_desc: "Test the sensors and pixel-pet OLED reactions in person and see how accessible IoT makes sustainability fun.",
+        b3_title: "Plant Adoption & Giveaways",
+        b3_desc: "Free succulent adoptions and Digital Pot giveaways for students seeking stress relief, with any surplus reinvested into campus greening.",
+        footer_credit: "GrowSmart — MMU Sustainable Society Initiative",
+        footer_contact: "Contact",
+        states: {
+          healthy: {
+            badge: "HEALTHY",
+            icon: "🌱",
+            title: "Thriving! Your plant is happy",
+            body: "Moisture, light, and temperature are all in the sweet spot. No watering needed right now."
+          },
+          thirsty: {
+            badge: "THIRSTY",
+            icon: "💧",
+            title: "I'm thirsty! Soil is getting dry",
+            body: "Soil moisture dropped below 30%. Time to give your little buddy a drink."
+          },
+          hot: {
+            badge: "TOO HOT",
+            icon: "🔥",
+            title: "Phew, it's overheating in here!",
+            body: "Ambient temperature is above 30°C. Move the pot to a cooler, shaded spot with airflow."
+          },
+          dark: {
+            badge: "SLEEPY",
+            icon: "🌙",
+            title: "Too dark... your pet fell asleep",
+            body: "Ambient light is very low. Try placing the pot closer to a bright window during the day."
+          },
+          overwatered: {
+            badge: "WET SOIL",
+            icon: "🫧",
+            title: "Too much water! Roots need air",
+            body: "Soil moisture is over 85%. Hold off on watering and ensure good drainage to avoid root rot."
+          }
+        }
+      }
+    };
+
+    let currentLang = 'zh';
+
+    function applyLanguage(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (i18n[lang][key]) {
+          el.textContent = i18n[lang][key];
+        }
+      });
+      document.getElementById('langLabel').textContent = lang === 'zh' ? 'EN / 中文' : '中文 / EN';
+      updateStateUI();
+    }
+
+    document.getElementById('langToggle').addEventListener('click', () => {
+      applyLanguage(currentLang === 'zh' ? 'en' : 'zh');
+    });
+
+    // 2. Simulator State & Controls
+    const moistureSlider = document.getElementById('moistureSlider');
+    const lightSlider = document.getElementById('lightSlider');
+    const tempSlider = document.getElementById('tempSlider');
+
+    const moistureVal = document.getElementById('moistureVal');
+    const lightVal = document.getElementById('lightVal');
+    const tempVal = document.getElementById('tempVal');
+
+    const stateBadge = document.getElementById('currentStateBadge');
+    const potLed = document.getElementById('potLed');
+    const notifCard = document.getElementById('appNotifCard');
+    const notifIconBox = document.getElementById('notifIconBox');
+    const notifTitle = document.getElementById('notifTitle');
+    const notifBody = document.getElementById('notifBody');
+
+    let sensorData = {
+      moisture: 62,
+      light: 70,
+      temp: 25
+    };
+
+    function getPlantState() {
+      if (sensorData.moisture < 30) return 'thirsty';
+      if (sensorData.temp > 30) return 'hot';
+      if (sensorData.light <= 25) return 'dark';
+      if (sensorData.moisture > 85) return 'overwatered';
+      return 'healthy';
+    }
+
+    function updateStateUI() {
+      const state = getPlantState();
+      const copy = i18n[currentLang].states[state];
+
+      moistureVal.textContent = sensorData.moisture + '%';
+      lightVal.textContent = sensorData.light + '%';
+      tempVal.textContent = sensorData.temp + '°C';
+
+      stateBadge.textContent = copy.badge;
+      notifIconBox.textContent = copy.icon;
+      notifTitle.textContent = copy.title;
+      notifBody.textContent = copy.body;
+
+      // Dynamic accent styling for LED & Notification Card
+      const themes = {
+        healthy: {
+          led: 'bg-emerald-400 shadow-[0_0_8px_#34d399]',
+          badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+          card: 'border-emerald-500/30'
+        },
+        thirsty: {
+          led: 'bg-sky-400 shadow-[0_0_8px_#38bdf8]',
+          badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+          card: 'border-sky-500/40'
+        },
+        hot: {
+          led: 'bg-amber-400 shadow-[0_0_8px_#fbbf24]',
+          badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+          card: 'border-amber-500/40'
+        },
+        dark: {
+          led: 'bg-indigo-400 shadow-[0_0_8px_#818cf8]',
+          badge: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+          card: 'border-indigo-500/40'
+        },
+        overwatered: {
+          led: 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]',
+          badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+          card: 'border-cyan-500/40'
+        }
+      };
+
+      const t = themes[state];
+      potLed.className = `w-2.5 h-2.5 rounded-full transition-colors ${t.led}`;
+      stateBadge.className = `px-2.5 py-1 rounded-full text-xs font-mono font-semibold border transition-colors ${t.badge}`;
+      notifCard.className = `bg-eco-card border rounded-2xl p-5 shadow-lg transition-colors duration-300 ${t.card}`;
+    }
+
+    function applyPreset(preset) {
+      if (preset === 'healthy') {
+        sensorData = { moisture: 62, light: 70, temp: 25 };
+      } else if (preset === 'thirsty') {
+        sensorData = { moisture: 12, light: 65, temp: 26 };
+      } else if (preset === 'hot') {
+        sensorData = { moisture: 45, light: 90, temp: 36 };
+      } else if (preset === 'dark') {
+        sensorData = { moisture: 55, light: 10, temp: 23 };
+      }
+      moistureSlider.value = sensorData.moisture;
+      lightSlider.value = sensorData.light;
+      tempSlider.value = sensorData.temp;
+      updateStateUI();
+    }
+
+    moistureSlider.addEventListener('input', (e) => {
+      sensorData.moisture = Number(e.target.value);
+      updateStateUI();
+    });
+    lightSlider.addEventListener('input', (e) => {
+      sensorData.light = Number(e.target.value);
+      updateStateUI();
+    });
+    tempSlider.addEventListener('input', (e) => {
+      sensorData.temp = Number(e.target.value);
+      updateStateUI();
+    });
+
+    // 3. Crisp Pixel-Art OLED Renderer (Logical 48x36 grid scaled by 4 -> 192x144)
+    const canvas = document.getElementById('oledCanvas');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    const PX = 4; // 1 logical pixel = 4x4 canvas pixels
+    let frame = 0;
+
+    function p(x, y, w = 1, h = 1, color = '#34D399') {
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.round(x) * PX, Math.round(y) * PX, w * PX, h * PX);
+    }
+
+    function drawOLED() {
+      frame++;
+      const state = getPlantState();
+
+      // Clear OLED dark screen
+      ctx.fillStyle = '#030A07';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Color palette per state (monochrome-inspired OLED glow)
+      let mainCol = '#34D399';
+      let dimCol = '#065F46';
+      if (state === 'thirsty') { mainCol = '#38BDF8'; dimCol = '#0C4A6E'; }
+      else if (state === 'hot') { mainCol = '#FBBF24'; dimCol = '#78350F'; }
+      else if (state === 'dark') { mainCol = '#818CF8'; dimCol = '#312E81'; }
+      else if (state === 'overwatered') { mainCol = '#22D3EE'; dimCol = '#164E63'; }
+
+      // Top Status Bar (Pixels)
+      p(2, 2, 44, 1, dimCol);
+      ctx.fillStyle = mainCol;
+      ctx.font = 'bold 10px "JetBrains Mono", monospace';
+      ctx.fillText(`H2O:${sensorData.moisture}%`, 8, 132);
+      ctx.fillText(`${sensorData.temp}C`, 146, 132);
+      ctx.fillText(`LUX:${sensorData.light}%`, 72, 132);
+
+      // Gentle bounce offset
+      const bounce = state === 'healthy' ? Math.round(Math.sin(frame * 0.12) * 1.2) :
+                     state === 'hot' ? Math.round(Math.sin(frame * 0.35) * 0.8) : 0;
+
+      const cx = 16; // Character top-left X (width ~16)
+      const cy = 10 + bounce;
+
+      // Draw Cute Pixel Sprout on Head
+      if (state === 'thirsty') {
+        // Droopy sprout
+        p(cx + 7, cy - 3, 2, 3, mainCol);
+        p(cx + 4, cy - 2, 3, 2, mainCol);
+        p(cx + 9, cy - 2, 3, 2, mainCol);
+      } else {
+        // Perky sprout
+        p(cx + 7, cy - 4, 2, 4, mainCol);
+        p(cx + 4, cy - 5, 3, 2, mainCol);
+        p(cx + 9, cy - 6, 3, 2, mainCol);
+      }
+
+      // Draw Rounded Pixel Body (16x13)
+      p(cx + 2, cy, 12, 1, mainCol);
+      p(cx + 1, cy + 1, 14, 1, mainCol);
+      p(cx, cy + 2, 16, 9, mainCol);
+      p(cx + 1, cy + 11, 14, 1, mainCol);
+      p(cx + 2, cy + 12, 12, 1, mainCol);
+
+      // Inner dark face cavity
+      p(cx + 2, cy + 2, 12, 9, '#030A07');
+
+      // Expressions
+      if (state === 'healthy') {
+        const blink = (frame % 90) > 84;
+        if (blink) {
+          p(cx + 4, cy + 5, 2, 1, mainCol);
+          p(cx + 10, cy + 5, 2, 1, mainCol);
+        } else {
+          p(cx + 4, cy + 4, 2, 2, mainCol);
+          p(cx + 10, cy + 4, 2, 2, mainCol);
+        }
+        // Happy smile
+        p(cx + 6, cy + 8, 4, 1, mainCol);
+        p(cx + 5, cy + 7, 1, 1, mainCol);
+        p(cx + 10, cy + 7, 1, 1, mainCol);
+
+        // Floating little sparkle/heart
+        if (frame % 40 < 20) {
+          p(cx + 18, cy + 1, 1, 3, mainCol);
+          p(cx + 17, cy + 2, 3, 1, mainCol);
+        }
+      } else if (state === 'thirsty') {
+        // Sad eyes
+        p(cx + 4, cy + 5, 2, 1, mainCol);
+        p(cx + 10, cy + 5, 2, 1, mainCol);
+        // Falling pixel tear
+        const tearY = (frame >> 2) % 5;
+        p(cx + 4, cy + 6 + tearY, 1, 2, '#7DD3FC');
+        p(cx + 11, cy + 6 + ((tearY + 2) % 5), 1, 2, '#7DD3FC');
+        // Sad mouth
+        p(cx + 6, cy + 8, 4, 1, mainCol);
+        p(cx + 5, cy + 9, 1, 1, mainCol);
+        p(cx + 10, cy + 9, 1, 1, mainCol);
+      } else if (state === 'hot') {
+        // Dizzy/stressed >< eyes
+        p(cx + 4, cy + 4, 1, 1, mainCol);
+        p(cx + 5, cy + 5, 1, 1, mainCol);
+        p(cx + 4, cy + 6, 1, 1, mainCol);
+
+        p(cx + 11, cy + 4, 1, 1, mainCol);
+        p(cx + 10, cy + 5, 1, 1, mainCol);
+        p(cx + 11, cy + 6, 1, 1, mainCol);
+
+        // Panting open mouth
+        p(cx + 6, cy + 8, 4, 2, mainCol);
+
+        // Sweat drop
+        const sweatY = (frame >> 3) % 4;
+        p(cx + 18, cy + 2 + sweatY, 2, 2, '#FDE68A');
+      } else if (state === 'dark') {
+        // Closed sleeping eyes
+        p(cx + 4, cy + 6, 3, 1, mainCol);
+        p(cx + 9, cy + 6, 3, 1, mainCol);
+        // Little O mouth
+        p(cx + 7, cy + 8, 2, 1, mainCol);
+
+        // Floating Zzz
+        const zShift = (frame >> 4) % 4;
+        ctx.fillStyle = mainCol;
+        ctx.font = 'bold 12px "JetBrains Mono", monospace';
+        ctx.fillText('z', (cx + 17) * PX, (cy + 3 - zShift) * PX);
+        ctx.font = 'bold 15px "JetBrains Mono", monospace';
+        ctx.fillText('Z', (cx + 20) * PX, (cy - 1 - zShift) * PX);
+      } else if (state === 'overwatered') {
+        // Wide worried eyes
+        p(cx + 4, cy + 4, 2, 3, mainCol);
+        p(cx + 10, cy + 4, 2, 3, mainCol);
+        // Wavy mouth
+        p(cx + 6, cy + 8, 2, 1, mainCol);
+        p(cx + 8, cy + 9, 2, 1, mainCol);
+        // Bubble
+        const bubY = (frame >> 3) % 5;
+        p(cx + 18, cy + 6 - bubY, 2, 2, '#67E8F9');
+      }
+
+      requestAnimationFrame(drawOLED);
+    }
+
+    // Initialize
+    applyLanguage('zh');
+    drawOLED();
+  </script>
+</body>
+</html>
